@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>DokTrack Kaltim 2 — Pelacakan &amp; Approval Dokumen</title>
+  <meta name="description" content="Sistem pelacakan, serah-terima, dan approval dokumen Kaltim 2 (HO, Site, RO &amp; Digital).">
+  <meta name="theme-color" content="#6D0F21">
+
+  <!-- Favicon & Shortcut Icon HP -->
+  <link rel="icon" type="image/png" href="./icon-doktrack.png">
+  <link rel="apple-touch-icon" href="./icon-doktrack.png">
+
+  <!-- Open Graph / Preview Link WhatsApp (GANTI URL_GITHUB_PAGES sesuai link repo Anda!) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DokTrack Kaltim 2">
+  <meta property="og:title" content="DokTrack Kaltim 2 — Pelacakan &amp; Approval Dokumen">
+  <meta property="og:description" content="Klik untuk cek status dokumen, konfirmasi serah-terima, atau approval pimpinan.">
+  <meta property="og:image" content="https://GANTI-USERNAME.github.io/GANTI-REPO/og-doktrack.png">
+  <meta property="og:image:secure_url" content="https://GANTI-USERNAME.github.io/GANTI-REPO/og-doktrack.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DokTrack Kaltim 2 — Pelacakan &amp; Approval Dokumen">
+  <meta name="twitter:description" content="Klik untuk cek status dokumen, konfirmasi serah-terima, atau approval pimpinan.">
+  <meta name="twitter:image" content="https://GANTI-USERNAME.github.io/GANTI-REPO/og-doktrack.png">
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: #6D0F21;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app-wrapper {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: #F6F7F9;
+    }
+    .gas-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(155deg, #6D0F21 0%, #8B152B 100%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(255, 255, 255, 0.22);
+      border-left-color: #FFFFFF;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 14px;
+    }
+    .loading-text {
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      text-align: center;
+      padding: 0 20px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* OVERLAY LIVE QR / BARCODE SCANNER (NATIVE HTTPS GITHUB) */
+    .qr-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: #0B1120;
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+    }
+    .qr-overlay.is-open { display: flex; }
+    .qr-top {
+      flex-shrink: 0;
+      padding: max(14px, env(safe-area-inset-top)) 16px 12px;
+      background: linear-gradient(135deg, #6D0F21 0%, #8B152B 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .qr-top-title { font-size: 15px; font-weight: 700; }
+    .qr-top-sub { font-size: 11.5px; color: rgba(255,255,255,0.82); margin-top: 2px; }
+    .qr-btn-icon {
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qr-stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .qr-reticle {
+      position: absolute;
+      width: min(72vw, 270px);
+      height: min(72vw, 270px);
+      border: 3px solid rgba(255, 255, 255, 0.92);
+      border-radius: 18px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .qr-reticle.is-hit {
+      border-color: #22C55E;
+      transform: scale(1.03);
+    }
+    .qr-scan-line {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      background: #EF4444;
+      box-shadow: 0 0 8px #EF4444;
+      animation: scanline 2s ease-in-out infinite;
+    }
+    @keyframes scanline {
+      0%, 100% { top: 14px; }
+      50% { top: calc(100% - 16px); }
+    }
+    .qr-toast {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .qr-toast.is-ok { background: rgba(6, 95, 70, 0.94); border-color: #34D399; }
+    .qr-toast.is-err { background: rgba(153, 27, 27, 0.94); border-color: #FCA5A5; }
+    .qr-bottom {
+      flex-shrink: 0;
+      padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+      background: #111827;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .qr-bottom-left { display: flex; gap: 8px; flex-wrap: wrap; }
+    .qr-btn-done {
+      border: none;
+      background: #16A34A;
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hidden { display: none !important; }
+
+    /* TOP-LEVEL PRINT SHEET (BEBAS CLIPPING IFRAME DI HP & WHATSAPP BROWSER) */
+    .host-print-sheet { display: none; }
+    @media print {
+      @page { margin: 10mm; }
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #FFFFFF !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .app-wrapper, .loading-screen, .qr-overlay { display: none !important; }
+      .host-print-sheet {
+        display: block !important;
+        color: #0F172A;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .print-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #8B152B; padding-bottom: 10px; margin-bottom: 14px; }
+      .print-brand { font-size: 18px; font-weight: 800; color: #8B152B; }
+      .print-resi { font-size: 15px; font-weight: 800; font-family: monospace; color: #0F172A; }
+      .print-header-right { display: flex; align-items: center; gap: 12px; }
+      .print-qr-box { width: 64px; height: 64px; border: 1px solid #E2E8F0; border-radius: 6px; padding: 3px; background: #FFF; }
+      .print-qr-box svg { width: 100%; height: 100%; display: block; }
+      .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+      .print-box { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; }
+      .print-box-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: #64748B; margin-bottom: 4px; }
+      .print-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+      .print-table th, .print-table td { border: 1px solid #CBD5E1; padding: 6px 8px; text-align: left; font-size: 11px; vertical-align: top; }
+      .print-table th { background: #F1F5F9; font-weight: 700; }
+      .print-proof-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; break-inside: avoid; }
+      .print-sig-box { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; text-align: center; }
+      .print-sig-box img { max-height: 110px; max-width: 100%; object-fit: contain; margin: 6px auto; display: block; }
+      .print-label-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .print-label-card { border: 1.5px dashed #334155; border-radius: 10px; padding: 10px 12px; break-inside: avoid; }
+      .print-label-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #8B152B; padding-bottom: 5px; margin-bottom: 7px; }
+      .print-label-brand { font-size: 12px; font-weight: 900; color: #8B152B; letter-spacing: 0.05em; }
+      .print-label-tags { font-size: 9.5px; font-weight: 700; color: #475569; }
+      .print-label-main { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+      .print-label-code { font-size: 17px; font-weight: 900; font-family: monospace; color: #0F172A; }
+      .print-label-doc { font-size: 10.5px; color: #334155; margin-top: 2px; }
+      .print-label-qr { width: 66px; height: 66px; flex-shrink: 0; }
+      .print-label-qr svg { width: 100%; height: 100%; display: block; }
+      .print-label-dest { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 8px; font-size: 10.5px; }
+      .print-label-dest-name { font-size: 12.5px; font-weight: 800; color: #0F172A; }
+      .print-label-foot { display: flex; justify-content: space-between; font-size: 9.5px; color: #64748B; margin-top: 6px; }
+      .print-rep-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; break-inside: avoid; }
+      .print-rep-kpi { border: 1px solid #EAD6DB; border-radius: 8px; padding: 8px 10px; background: #FBF4F6; }
+      .print-rep-kpi-k { font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: #6D0F21; }
+      .print-rep-kpi-v { font-size: 16px; font-weight: 800; color: #0F172A; margin-top: 2px; }
+      .print-rep-kpi-s { font-size: 9.5px; color: #475569; margin-top: 1px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" class="loading-screen">
+    <div class="spinner"></div>
+    <p class="loading-text">Memuat aplikasi Dokumen Tracking...</p>
+  </div>
+
+  <div class="app-wrapper">
+    <iframe
+      id="gasFrame"
+      class="gas-frame"
+      allow="camera; clipboard-write; fullscreen"
+      scrolling="yes">
+    </iframe>
+  </div>
+
+  <!-- Live QR & Barcode Scanner Overlay (berjalan langsung di HTTPS GitHub) -->
+  <div id="qrOverlay" class="qr-overlay" role="dialog" aria-modal="true" aria-label="Scan QR Kamera">
+    <div class="qr-top">
+      <div>
+        <div id="qrHostTitle" class="qr-top-title">Scan QR Label DokTrack</div>
+        <div id="qrHostSub" class="qr-top-sub">Arahkan kamera belakang ke QR atau Barcode resi</div>
+      </div>
+      <button type="button" id="btnCloseQrHost" class="qr-btn-icon">Tutup</button>
+    </div>
+
+    <div class="qr-stage">
+      <video id="qrHostVideo" playsinline muted></video>
+      <div id="qrHostReticle" class="qr-reticle"><div class="qr-scan-line"></div></div>
+      <div id="qrHostToast" class="qr-toast">Mengaktifkan kamera belakang...</div>
+    </div>
+    <canvas id="qrHostCanvas" class="hidden"></canvas>
+    <input type="file" id="qrHostPhotoInput" class="hidden" accept="image/*">
+
+    <div class="qr-bottom">
+      <div class="qr-bottom-left">
+        <button type="button" id="btnTorchHost" class="qr-btn-icon hidden">Senter</button>
+        <button type="button" id="btnPhotoHost" class="qr-btn-icon">Jepret Foto</button>
+      </div>
+      <button type="button" id="btnDoneQrHost" class="qr-btn-done hidden">Selesai Scan (0)</button>
+    </div>
+  </div>
+
+  <!-- Top-level Print Container untuk cetak rapi di HP/Laptop tanpa terpotong iframe -->
+  <div id="hostPrintSheet" class="host-print-sheet" aria-hidden="true"></div>
+
+  <script>
+    (function () {
+      var GAS_BASE_URL = "https://script.google.com/macros/s/AKfycbwpl69oSGVcpaDNPbqg_hoq36rsxdGLUzXw-WjwJa6dtx5zPxeOfg9WCh8RmxgkXgMh/exec";
+      var frame = document.getElementById("gasFrame");
+      var loader = document.getElementById("loading");
+      var hidden = false;
+
+      function hideLoading() {
+        if (hidden || !loader) return;
+        hidden = true;
+        loader.style.opacity = "0";
+        loader.style.visibility = "hidden";
+        setTimeout(function () { loader.style.display = "none"; }, 450);
+      }
+
+      // Teruskan query string (?resi=DOK-...) + alamat GitHub Pages (?host=...) ke Google Apps Script
+      var publicHostUrl = window.location.origin + window.location.pathname;
+      var params = new URLSearchParams(window.location.search || "");
+      if (/^https?:\/\//i.test(publicHostUrl)) {
+        params.set("host", publicHostUrl);
+      }
+      var qs = params.toString();
+      frame.addEventListener("load", hideLoading);
+      frame.src = GAS_BASE_URL + (qs ? ("?" + qs) : "");
+      setTimeout(hideLoading, 6000);
+
+      /* ======================================================================
+       * LIVE CAMERA QR & BARCODE BRIDGE (GITHUB HTTPS <-> GAS IFRAME)
+       * ====================================================================== */
+      var qrOverlay = document.getElementById("qrOverlay");
+      var qrVideo = document.getElementById("qrHostVideo");
+      var qrCanvas = document.getElementById("qrHostCanvas");
+      var qrReticle = document.getElementById("qrHostReticle");
+      var qrToast = document.getElementById("qrHostToast");
+      var qrTitle = document.getElementById("qrHostTitle");
+      var qrSub = document.getElementById("qrHostSub");
+      var btnTorch = document.getElementById("btnTorchHost");
+      var btnDone = document.getElementById("btnDoneQrHost");
+      var photoInput = document.getElementById("qrHostPhotoInput");
+
+      var activePort = null;
+      var activeTarget = "quick";
+      var isContinuous = false;
+      var scanCount = 0;
+      var mediaStream = null;
+      var videoTrack = null;
+      var torchOn = false;
+      var scanning = false;
+      var rafId = null;
+      var scanTimerId = null;
+      var cachedDetector = null;
+      var qrCtx = qrCanvas ? qrCanvas.getContext("2d", { willReadFrequently: true }) : null;
+      var hostPrintSheet = document.getElementById("hostPrintSheet");
+      var lastCode = "";
+      var lastCodeAt = 0;
+
+      function isTrustedGasOrigin(origin) {
+        var s = String(origin || "");
+        return /^https:\/\/script\.google\.com$/i.test(s) ||
+          /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/i.test(s);
+      }
+
+      function setToast(msg, cls) {
+        qrToast.textContent = msg;
+        qrToast.className = "qr-toast" + (cls ? (" " + cls) : "");
+      }
+
+      function stopCamera() {
+        scanning = false;
+        torchOn = false;
+        if (scanTimerId) { clearTimeout(scanTimerId); scanTimerId = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (mediaStream) {
+          try {
+            var tracks = mediaStream.getTracks();
+            for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+          } catch (e) {}
+        }
+        mediaStream = null;
+        videoTrack = null;
+        try { qrVideo.pause(); } catch (e2) {}
+        qrVideo.srcObject = null;
+        btnTorch.textContent = "Senter";
+        btnTorch.classList.add("hidden");
+      }
+
+      function closeScanner() {
+        stopCamera();
+        qrOverlay.classList.remove("is-open");
+      }
+
+      function openScanner(target, continuous) {
+        activeTarget = target || "quick";
+        isContinuous = Boolean(continuous);
+        scanCount = 0;
+        lastCode = "";
+        lastCodeAt = 0;
+        photoInput.value = "";
+
+        qrTitle.textContent = activeTarget === "batch-ga"
+          ? "Scan Beruntun · Terima Cepat GA"
+          : "Scan QR / Barcode Resi";
+        qrSub.textContent = isContinuous
+          ? "Arahkan ke beberapa label paket secara beruntun"
+          : "Arahkan kamera belakang ke QR Label atau Barcode Kurir";
+
+        if (isContinuous) {
+          btnDone.textContent = "Selesai Scan (0)";
+          btnDone.classList.remove("hidden");
+        } else {
+          btnDone.classList.add("hidden");
+        }
+
+        qrOverlay.classList.add("is-open");
+        setToast("Mengaktifkan kamera belakang...", "");
+        startCamera();
+      }
+
+      function startCamera() {
+        stopCamera();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setToast("Browser tidak mendukung kamera live. Gunakan tombol Jepret Foto di bawah.", "is-err");
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        })
+          .then(function (stream) {
+            if (!qrOverlay.classList.contains("is-open")) {
+              var tr = stream.getTracks();
+              for (var t = 0; t < tr.length; t++) tr[t].stop();
+              return;
+            }
+            mediaStream = stream;
+            videoTrack = stream.getVideoTracks()[0] || null;
+            if (videoTrack && videoTrack.getCapabilities) {
+              try {
+                var caps = videoTrack.getCapabilities();
+                if (caps && caps.torch) btnTorch.classList.remove("hidden");
+              } catch (e) {}
+            }
+            scanning = true;
+            qrVideo.srcObject = stream;
+            qrVideo.setAttribute("playsinline", "true");
+            qrVideo.play().then(function () {
+              setToast("Arahkan kotak ke QR Code atau Barcode paket...", "");
+              tickScan();
+            }).catch(function () {
+              setToast("Ketuk tombol Jepret Foto jika preview kamera belum berjalan.", "is-err");
+            });
+          })
+          .catch(function (err) {
+            setToast("Izin kamera ditolak / tidak ditemukan. Gunakan tombol Jepret Foto di bawah.", "is-err");
+          });
+      }
+
+      function getHostDetector() {
+        if (cachedDetector !== null) return cachedDetector || null;
+        if (typeof window.BarcodeDetector === "undefined") {
+          cachedDetector = false;
+          return null;
+        }
+        try {
+          cachedDetector = new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] });
+          return cachedDetector;
+        } catch (e) {
+          cachedDetector = false;
+          return null;
+        }
+      }
+
+      function decodeCanvas(canvas, onHit, onMiss) {
+        var detector = getHostDetector();
+        if (detector) {
+          detector.detect(canvas).then(function (codes) {
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              onHit(codes[0].rawValue);
+            } else {
+              decodeJsQr(canvas, onHit, onMiss);
+            }
+          }).catch(function () { decodeJsQr(canvas, onHit, onMiss); });
+          return;
+        }
+        decodeJsQr(canvas, onHit, onMiss);
+      }
+
+      function decodeJsQr(canvas, onHit, onMiss) {
+        if (typeof window.jsQR !== "function") {
+          if (onMiss) onMiss();
+          return;
+        }
+        try {
+          var ctx = qrCtx || canvas.getContext("2d", { willReadFrequently: true });
+          qrCtx = ctx;
+          var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var res = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
+          if (res && res.data) onHit(res.data);
+          else if (onMiss) onMiss();
+        } catch (e) {
+          if (onMiss) onMiss();
+        }
+      }
+
+      function tickScan() {
+        if (!scanning) return;
+        rafId = requestAnimationFrame(function () {
+          if (!scanning) return;
+          if (qrVideo.readyState >= 2 && qrVideo.videoWidth > 0) {
+            var maxW = 720;
+            var scale = Math.min(1, maxW / qrVideo.videoWidth);
+            var nextW = Math.round(qrVideo.videoWidth * scale);
+            var nextH = Math.round(qrVideo.videoHeight * scale);
+            if (qrCanvas.width !== nextW) qrCanvas.width = nextW;
+            if (qrCanvas.height !== nextH) qrCanvas.height = nextH;
+            var ctx = qrCtx || qrCanvas.getContext("2d", { willReadFrequently: true });
+            qrCtx = ctx;
+            ctx.drawImage(qrVideo, 0, 0, nextW, nextH);
+            decodeCanvas(qrCanvas, function (rawVal) {
+              if (scanning) handleScanHit(rawVal);
+            }, function () {
+              if (scanning) scanTimerId = setTimeout(tickScan, 150);
+            });
+          } else {
+            scanTimerId = setTimeout(tickScan, 180);
+          }
+        });
+      }
+
+      function handleScanHit(rawVal) {
+        var now = Date.now();
+        if (rawVal === lastCode && (now - lastCodeAt) < 2500) {
+          if (scanning) scanTimerId = setTimeout(tickScan, 220);
+          return;
+        }
+        lastCode = rawVal;
+        lastCodeAt = now;
+
+        if (navigator.vibrate) { try { navigator.vibrate(70); } catch (e) {} }
+        qrReticle.classList.add("is-hit");
+        setTimeout(function () { qrReticle.classList.remove("is-hit"); }, 350);
+
+        if (activePort) {
+          activePort.postMessage({
+            type: "DOKTRACK_QR_RESULT",
+            raw: rawVal,
+            target: activeTarget,
+            keepOpen: isContinuous
+          });
+        }
+
+        if (isContinuous) {
+          scanCount++;
+          btnDone.textContent = "Selesai Scan (" + scanCount + ")";
+          setToast("✓ Terbaca (#" + scanCount + ")! Arahkan ke paket berikutnya...", "is-ok");
+          scanTimerId = setTimeout(function () {
+            if (scanning) tickScan();
+          }, 1100);
+        } else {
+          setToast(activeTarget === "awb" ? "✓ Barcode Resi Terbaca!" : "✓ QR Terbaca! Membuka dokumen...", "is-ok");
+          setTimeout(closeScanner, 220);
+        }
+      }
+
+      function handleGasCommand(msg) {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "DOKTRACK_OPEN_QR") {
+          if (activePort) activePort.postMessage({ type: "DOKTRACK_QR_OPENED" });
+          openScanner(msg.target, msg.continuous);
+        } else if (msg.type === "DOKTRACK_PRINT_HTML" && hostPrintSheet && typeof msg.html === "string") {
+          var safeHtml = msg.html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+          hostPrintSheet.innerHTML = safeHtml;
+          setTimeout(function () {
+            window.print();
+          }, 120);
+        }
+      }
+
+      window.addEventListener("message", function (ev) {
+        if (!isTrustedGasOrigin(ev.origin)) return;
+        var msg = ev.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type !== "DOKTRACK_PING_HOST" && msg.type !== "DOKTRACK_OPEN_QR") return;
+
+        if (ev.ports && ev.ports[0]) {
+          if (activePort && activePort !== ev.ports[0]) {
+            try { activePort.close(); } catch (eClose) {}
+          }
+          activePort = ev.ports[0];
+          activePort.onmessage = function (pe) { handleGasCommand(pe.data); };
+        }
+
+        if (msg.type === "DOKTRACK_PING_HOST") {
+          if (activePort) {
+            activePort.postMessage({
+              type: "DOKTRACK_HOST_READY",
+              supportsQr: true,
+              hostUrl: publicHostUrl
+            });
+          }
+        } else if (msg.type === "DOKTRACK_OPEN_QR") {
+          handleGasCommand(msg);
+        }
+      });
+
+      document.getElementById("btnCloseQrHost").addEventListener("click", closeScanner);
+      btnDone.addEventListener("click", closeScanner);
+
+      btnTorch.addEventListener("click", function () {
+        if (!videoTrack || !videoTrack.applyConstraints) return;
+        torchOn = !torchOn;
+        videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] })
+          .then(function () { btnTorch.textContent = torchOn ? "Senter ON" : "Senter"; })
+          .catch(function () { torchOn = false; });
+      });
+
+      document.getElementById("btnPhotoHost").addEventListener("click", function () {
+        photoInput.click();
+      });
+
+      photoInput.addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        setToast("Membaca QR dari foto...", "");
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var img = new Image();
+          img.onload = function () {
+            var scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+            qrCanvas.width = Math.max(1, Math.round(img.width * scale));
+            qrCanvas.height = Math.max(1, Math.round(img.height * scale));
+            qrCanvas.getContext("2d").drawImage(img, 0, 0, qrCanvas.width, qrCanvas.height);
+            decodeCanvas(qrCanvas, function (rawVal) {
+              handleScanHit(rawVal);
+            }, function () {
+              setToast("QR/Barcode tidak terbaca dari foto. Coba ambil lebih dekat & jelas.", "is-err");
+            });
+          };
+          img.onerror = function () {
+            setToast("File foto tidak dapat dibaca. Pilih gambar JPG/PNG yang jelas.", "is-err");
+          };
+          img.src = ev.target.result;
+        };
+        reader.onerror = function () {
+          setToast("Gagal membaca file foto dari perangkat.", "is-err");
+        };
+        reader.readAsDataURL(file);
+        photoInput.value = "";
+      });
+    })();
+  </script>
+</body>
+</html>
